@@ -34,7 +34,7 @@
         "gifts": {
           ".write": "auth != null && root.child('secrets/'+$g).exists() && root.child('games/'+$g+'/admins/'+auth.uid).val() === root.child('secrets/'+$g).val()",
           "$uid": {
-            ".read": "auth != null && auth.uid === $uid"
+            ".read": "auth != null && (auth.uid === $uid || ($uid.beginsWith('inv') && root.child('secrets/'+$g).exists() && root.child('games/'+$g+'/admins/'+auth.uid).val() === root.child('secrets/'+$g).val()))"
           }
         },
         "invites": {

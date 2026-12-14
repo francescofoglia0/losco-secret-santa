@@ -38,7 +38,7 @@ h1{font-size:clamp(34px,7vw,52px);line-height:1.05;margin:0}
 <div>
 <h1 id="title">Secret Santa</h1>
 <p class="sub" id="sub">Scrivi il tuo nome, aspetta il segnale, poi pesca il tuo bersaglio. Solo tu saprai chi ti è toccato: nemmeno l'organizzatore lo vede.</p>
-<span class="phase" id="phase">Sto aprendo il dossier…</span>
+<span class="phase" id="phase">Sto aprendo il dossier…</span> <span class="phase" id="budget" hidden></span>
 </div>
 </div></header>
 
@@ -93,6 +93,7 @@ input,textarea{flex:1 1 200px;min-height:48px;border-radius:10px;border:1.5px so
   <p class="win" id="win" hidden></p>
   <div class="row"><button class="btn" id="pick">Pesca il mio nome</button><button class="ghost" id="hide" hidden>Nascondi</button></div>
   <p class="hint" id="drawH" hidden>Puoi tornare qui quando vuoi per rivederlo.</p>
+  <p class="hint" id="budgetH" hidden></p>
  </div>
 
  <div id="invWait" hidden>
@@ -195,6 +196,8 @@ select{flex:1 1 130px;min-height:44px;border-radius:10px;border:1.5px solid var(
    <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="mAppr" style="width:auto;min-height:0;flex:none"> Accetto io chi si iscrive</label>
    <label for="mWait">Frase per chi aspetta di essere accettato</label>
    <input id="mWait" maxlength="160">
+   <label for="mBudget">Budget del regalo <small>Facoltativo, per esempio 10-20 €.</small></label>
+   <input id="mBudget" maxlength="40">
    <label for="mWin">Frase di vittoria <small>Dopo questa frase compare uno dei nomi finti.</small></label>
    <input id="mWin" maxlength="120">
    <div class="row" style="margin-top:22px"><button class="btn" id="mGo">Crea il Secret Santa</button></div>
@@ -257,7 +260,7 @@ function confirm2(btn,label,fn){
 }
 
 function render(){
- if(meta){$('#title').textContent=M('title');document.title=M('title');$('#proud').textContent=M('proud')}
+ if(meta){$('#title').textContent=M('title');document.title=M('title');$('#proud').textContent=M('proud');const b=(meta.budget||'').trim();$('#budget').hidden=!b;$('#budget').textContent='Budget del regalo: '+b;$('#budgetH').hidden=!b;$('#budgetH').textContent='Ricorda: il budget del regalo è '+b+'.'}
  const ready=pLoaded&&sLoaded&&meta&&me;
  show('#loading',!ready);
  if(!ready)return;
@@ -438,7 +441,7 @@ async function createGame(e){
    title:$('#mTitle').value.trim()||DEF.title,proud:$('#mProud').value.trim()||DEF.proud,
    teases:lines($('#mTease').value).length?lines($('#mTease').value):DEF.teases,
    fakes:lines($('#mFake').value).length?lines($('#mFake').value):DEF.fakes,
-   win:$('#mWin').value.trim()||DEF.win,approval:$('#mAppr').checked,wait:$('#mWait').value.trim()||DEF.wait,
+   win:$('#mWin').value.trim()||DEF.win,approval:$('#mAppr').checked,budget:$('#mBudget').value.trim(),wait:$('#mWait').value.trim()||DEF.wait,
    photo:c==='face'?'face.jpg':c==='upload'?upload:'',glasses:c==='face',created:Date.now()});
   location.href=location.pathname+'?g='+id+'&k='+key;
  }catch(err){busy=false;$('#mGo').disabled=false;msg('Non sono riuscito a crearlo: '+(err?.message||err),true,'#mMsg')}
