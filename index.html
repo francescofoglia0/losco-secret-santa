@@ -261,7 +261,7 @@ function hero(photo,glasses){
 const params=new URLSearchParams(location.search);
 const G=(params.get('g')||'').replace(/[^a-z0-9]/gi,'');
 const I=(params.get('i')||'').toLowerCase().replace(/[^a-f0-9]/g,'');
-let igift=null,igLoaded=false,invites={};
+let igift=null,igLoaded=false,invites={};const syncing=new Set();
 let me=null,meta=null,players=new Map(),pLoaded=false,state=null,sLoaded=false,isBoss=false,bossKey='',editing=false,busy=false,shown=false;
 const gp=p=>ref(db,`games/${G}/${p}`);
 const msg=(t,bad,el='#msg')=>{const m=$(el);m.textContent=t||'';m.className='msg'+(bad?' bad':'')};
@@ -317,7 +317,7 @@ function render(){
  $('#countL').textContent=list.length===1?'losco registrato':'loschi registrati';
  $('#empty').textContent=tease(list.length);
  $('#list').innerHTML=list.map(([id,p])=>{
-  const chip=p.inv&&open?'<span class="chip">pesca col link</span>':open?(p.drawn?'<span class="chip ok">ha pescato</span>':(state.ids?.includes(id)?'<span class="chip">deve pescare</span>':'<span class="chip">fuori dal giro</span>')):(id===me?'<span class="chip">sei tu</span>':'');
+  const chip=p.inv&&open&&!p.drawn?'<span class="chip">pesca col link</span>':open?(p.drawn?'<span class="chip ok">ha pescato</span>':(state.ids?.includes(id)?'<span class="chip">deve pescare</span>':'<span class="chip">fuori dal giro</span>')):(id===me?'<span class="chip">sei tu</span>':'');
   const x=isBoss&&!open?`<button class="x" data-rm="${esc(id)}">Togli</button>`:'';
   return `<li><span class="n">${esc(p.name)}</span>${chip}${x}</li>`}).join('');
 
@@ -512,7 +512,13 @@ async function startGame(){
   state=s.val();
   if(I){igift=null;igLoaded=false;if(state?.open){try{igift=(await get(gp('igifts/'+I))).val()}catch(e){igift=null}igLoaded=true}}
   sLoaded=true;render()},fail);
- if(isBoss)onValue(gp('invites'),s=>{invites=s.val()||{};render()},()=>{});
+ if(isBoss)onValue(gp('invites'),s=>{
+  invites=s.val()||{};render();
+  for(const [id,c] of Object.entries(invites)){
+   if(syncing.has(id))continue;syncing.add(id);
+   onValue(gp('igifts/'+c+'/drawn'),d=>{if(d.val()===true&&players.get(id)&&!players.get(id).drawn)update(gp('players/'+id),{drawn:true}).catch(()=>{})},()=>{});
+  }
+ },()=>{});
 }
 function startMake(){
  $('#make').hidden=false;$('#phase').textContent='Nuovo Secret Santa';
