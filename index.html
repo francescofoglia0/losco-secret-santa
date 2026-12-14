@@ -241,6 +241,7 @@ const DEF={
  fakes:['Zia Pina','Il cugino Ottavio','Gennaro del bar','Signora Bianchi','Mario Rossi','Il fidanzato di Ludovica'],
  win:'Favoloso! Pensa che poteva uscirti',
  advisor:'Gianfranco ti consiglia:',
+ empty:'Ripassa più tardi, oppure ingegnati un po\' come Gianfranco.',
  wait:'Gianfranco sta finendo le pulizie, attendi che finisca per essere accettato.',
  photo:'',glasses:false
 };
@@ -387,7 +388,7 @@ function showAdvice(target){
  if(!pid){$('#advice').hidden=true;return}
  advUnsub=onValue(gp('wishes/'+pid),s=>{
   const items=(s.val()||'').split('\n').map(x=>x.trim()).filter(Boolean);
-  $('#adviceL').innerHTML=items.length?items.map(x=>`<li>${esc(x)}</li>`).join(''):`<li>${esc(target)} non ha ancora scritto la sua lista. Ripassa più tardi.</li>`;
+  $('#adviceL').innerHTML=items.length?items.map(x=>`<li>${esc(x)}</li>`).join(''):`<li>${esc(target)} non ha ancora scritto la sua lista. ${esc(M('empty'))}</li>`;
   $('#advice').hidden=false;
  },()=>{$('#advice').hidden=true});
 }
