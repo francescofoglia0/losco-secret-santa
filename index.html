@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Il losco Secret Santa</title>
+<meta name="description" content="Iscriviti, aspetta il segnale e pesca il tuo bersaglio. Nessuno sa niente.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0c2018;--panel:#143326;--line:#24503b;--ink:#f3ecdf;--mute:#a9c2b4;--red:#e5382c;--red2:#ff5a4c;--win:#5dff8f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "DM Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.reel,.proud,.win{font-family:"Special Elite","Courier New",serif;font-weight:400}
+button,input,textarea{font:inherit}
+button{min-height:44px;border:0;border-radius:10px;padding:10px 18px;cursor:pointer;font-weight:700}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--red2);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.btn{background:var(--red);color:#fff}.btn:hover:not(:disabled){background:var(--red2)}
+.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}.ghost:hover{border-color:var(--mute)}
+.wrap{max-width:1000px;margin:0 auto;padding:0 16px}
+[hidden]{display:none!important}
+@keyframes win{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes stamp{from{transform:scale(1.6) rotate(-8deg);opacity:0}to{transform:rotate(-2deg);opacity:1}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{background:linear-gradient(180deg,#081812,var(--bg));padding:28px 0 8px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-items:center;justify-items:center;text-align:center}
+#pic{width:min(260px,66vw);aspect-ratio:480/560}
+#pic svg{width:100%;height:auto;display:block}
+h1{font-size:clamp(34px,7vw,52px);line-height:1.05;margin:0}
+.sub{color:var(--mute);margin:10px auto 0;max-width:34em}
+.phase{display:inline-block;margin-top:14px;padding:6px 14px;border-radius:99px;background:var(--panel);border:1px solid var(--line);font-weight:500;font-size:15px}
+.phase b{color:var(--red2)}
+@media(min-width:720px){.hero{grid-template-columns:260px minmax(0,1fr);text-align:start;justify-items:start;gap:28px}.sub{margin-inline:0}}
+</style>
+<header><div class="wrap hero">
+<div id="pic"></div>
+<div>
+<h1 id="title">Il losco Secret Santa</h1>
+<p class="sub" id="sub">Scrivi il tuo nome, aspetta il segnale, poi pesca il tuo bersaglio. Solo tu saprai chi ti è toccato: nemmeno l'organizzatore lo vede.</p>
+<span class="phase" id="phase">Sto aprendo il dossier…</span>
+</div>
+</div></header>
+
+<style>
+main{padding:20px 0 40px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+@media(min-width:820px){.grid{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);align-items:start}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px}
+.card h2{font-size:26px;line-height:1.1;margin:0 0 6px}
+.card p{margin:0 0 14px;color:var(--mute)}
+form{display:flex;flex-wrap:wrap;gap:10px}
+input,textarea{flex:1 1 200px;min-height:48px;border-radius:10px;border:1.5px solid var(--line);background:#0c2018;color:var(--ink);padding:10px 14px;font-size:16px;width:100%}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.msg{min-height:1.5em;margin:12px 0 0;font-size:15px;color:var(--mute)}.msg.bad{color:var(--red2)}
+.who{font-size:22px;color:var(--ink);font-weight:700}
+.proud{font-size:clamp(24px,6vw,32px);line-height:1.15;color:#fff;background:var(--red);display:inline-block;padding:8px 16px;border-radius:8px;transform:rotate(-2deg);margin:0 0 16px;animation:stamp .5s ease-out}
+.reel{font-size:clamp(30px,8vw,46px);line-height:1.1;text-align:center;padding:26px 12px;margin:6px 0 16px;border-radius:12px;background:#0a1b14;border:2px dashed var(--line);overflow-wrap:anywhere;min-height:1.1em}
+.reel.hit{border:2px solid var(--win);color:var(--win);background:#0f3a22;text-shadow:0 0 22px rgba(93,255,143,.6);animation:win .6s cubic-bezier(.2,1.6,.4,1)}
+.win{font-size:clamp(22px,5.5vw,30px);line-height:1.2;text-align:center;color:var(--win);text-shadow:0 0 18px rgba(93,255,143,.55);margin:-4px 0 18px;animation:win .6s cubic-bezier(.2,1.6,.4,1)}
+.hint{font-size:14px;color:var(--mute)}
+</style>
+<main class="wrap" id="game" hidden><div class="grid">
+<section class="card">
+ <div id="loading"><h2>Un attimo…</h2><p id="note">Sto controllando chi c'è nel giro.</p></div>
+
+ <div id="join" hidden>
+  <h2 id="joinT">Entra nel giro</h2>
+  <p>Scrivi il nome con cui gli altri ti riconoscono.</p>
+  <form id="form" autocomplete="off"><label for="name" hidden>Il tuo nome</label>
+   <input id="name" maxlength="30" placeholder="Il tuo nome" required>
+   <button class="btn" id="go">Iscrivimi</button>
+   <button class="ghost" type="button" id="cancel" hidden>Annulla</button>
+  </form>
+ </div>
+
+ <div id="inside" hidden>
+  <p class="proud" id="proud"></p>
+  <h2>Sei dentro</h2>
+  <p>Iscritto come <span class="who" id="myName"></span>. Ora aspetta che l'organizzatore apra il sorteggio: questa pagina si aggiorna da sola. Per pescare torna qui da questo stesso telefono o browser.</p>
+  <div class="row"><button class="ghost" id="edit">Cambia nome</button><button class="ghost" id="leave">Esci dal giro</button></div>
+ </div>
+
+ <div id="draw" hidden>
+  <h2 id="drawT">Il sorteggio è aperto</h2>
+  <p id="drawP">Quando sei pronto, pesca. Guarda bene che nessuno sbirci lo schermo.</p>
+  <div class="reel" id="reel">?</div>
+  <p class="win" id="win" hidden></p>
+  <div class="row"><button class="btn" id="pick">Pesca il mio nome</button><button class="ghost" id="hide" hidden>Nascondi</button></div>
+  <p class="hint" id="drawH" hidden>Puoi tornare qui quando vuoi per rivederlo.</p>
+ </div>
+
+ <div id="late" hidden>
+  <h2>Troppo tardi</h2>
+  <p>Il sorteggio è già partito senza di te. Se ti eri iscritto da un altro telefono o browser, riapri il link da lì. Altrimenti chiedi all'organizzatore di rifarlo da capo.</p>
+ </div>
+ <p class="msg" id="msg" role="status"></p>
+</section>
+
+<style>
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.list li:first-child{border-top:0}
+.list .n{flex:1;font-weight:500;overflow-wrap:anywhere}
+.chip{font-size:13px;padding:3px 10px;border-radius:99px;border:1px solid var(--line);color:var(--mute);white-space:nowrap}
+.chip.ok{background:var(--red);border-color:var(--red);color:#fff}
+.x{min-height:36px;min-width:44px;padding:4px 10px;background:transparent;color:var(--mute);border:1px solid var(--line);font-weight:500;font-size:14px}
+.sure{color:#fff!important;background:var(--red)!important;border-color:var(--red)!important}
+.count{font-size:44px;line-height:1;font-family:"Special Elite",serif;color:var(--red2);margin-right:8px}
+.empty{color:var(--mute);margin:10px 0 0}
+#boss{margin-top:18px;border-color:var(--red)}
+.links{display:grid;gap:10px;margin:16px 0 4px}
+.links div{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.links code{flex:1 1 220px;font-size:13px;background:#0a1b14;border:1px solid var(--line);border-radius:8px;padding:8px 10px;overflow-wrap:anywhere;color:var(--mute)}
+.links b{width:100%;font-size:14px}
+</style>
+<aside>
+ <section class="card">
+  <h2><span class="count" id="count">0</span><span id="countL">loschi registrati</span></h2>
+  <ul class="list" id="list"></ul>
+  <p class="empty" id="empty"></p>
+ </section>
+ <section class="card" id="boss" hidden>
+  <h2>Pannello del capo</h2>
+  <p id="bossP">Visibile solo a te.</p>
+  <div class="row"><button class="btn" id="open">Apri il sorteggio</button><button class="ghost" id="reset" hidden>Annulla e rifai da capo</button></div>
+  <div class="links">
+   <div><b>Link per i loschi</b><code id="lPub"></code><button class="ghost" data-copy="lPub">Copia</button></div>
+   <div><b>Link del capo (non darlo a nessuno)</b><code id="lBoss"></code><button class="ghost" data-copy="lBoss">Copia</button></div>
+  </div>
+  <p class="msg" id="bossMsg"></p>
+ </section>
+</aside>
+</div></main>
+
+<style>
+#make .card{max-width:760px;margin:0 auto}
+#make label{display:block;font-weight:700;margin:18px 0 6px}
+#make label small{display:block;font-weight:400;color:var(--mute);font-size:14px}
+#make textarea{min-height:120px;resize:vertical;line-height:1.45}
+.pics{display:flex;flex-wrap:wrap;gap:10px}
+.pics label{margin:0!important;display:flex!important;align-items:center;gap:8px;font-weight:500!important;border:1.5px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer;min-height:44px}
+.pics input{width:auto;min-height:0;flex:none}
+</style>
+<main class="wrap" id="make" hidden>
+ <section class="card">
+  <h2>Crea un nuovo Secret Santa</h2>
+  <p>Scegli nome, foto e frasi. Alla fine ricevi il link da mandare agli amici e il link segreto da organizzatore.</p>
+  <form id="mform" autocomplete="off" style="display:block">
+   <label for="mTitle">Nome del Secret Santa</label>
+   <input id="mTitle" maxlength="60" required>
+   <label>Foto in alto</label>
+   <div class="pics">
+    <label><input type="radio" name="pic" value="face" checked> Il signore col cappello</label>
+    <label><input type="radio" name="pic" value="upload"> Carica una foto</label>
+    <label><input type="radio" name="pic" value="none"> Il disegno</label>
+   </div>
+   <input type="file" id="mFile" accept="image/*" hidden style="margin-top:10px">
+   <label for="mProud">Frase quando qualcuno si iscrive</label>
+   <input id="mProud" maxlength="120">
+   <label for="mTease">Frasi sotto il contatore <small>Una per riga: la prima con 0 iscritti, la seconda con 1, e così via.</small></label>
+   <textarea id="mTease" rows="10"></textarea>
+   <label for="mFake">Nomi finti nel rullo del sorteggio <small>Uno per riga.</small></label>
+   <textarea id="mFake" rows="6"></textarea>
+   <label for="mWin">Frase di vittoria <small>Dopo questa frase compare uno dei nomi finti.</small></label>
+   <input id="mWin" maxlength="120">
+   <div class="row" style="margin-top:22px"><button class="btn" id="mGo">Crea il Secret Santa</button></div>
+  </form>
+  <p class="msg" id="mMsg" role="status"></p>
+ </section>
+</main>
+
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import {getAuth,signInAnonymously,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import {getDatabase,ref,onValue,set,update,remove,get} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+
+const fb=initializeApp({apiKey:"AIzaSyBjDm9CtUijp1KjffFNERhirrG1mzYczBQ",authDomain:"losco-secret-santa.firebaseapp.com",databaseURL:"https://losco-secret-santa-default-rtdb.europe-west1.firebasedatabase.app",projectId:"losco-secret-santa",storageBucket:"losco-secret-santa.firebasestorage.app",messagingSenderId:"255630293299",appId:"1:255630293299:web:fb5d1ee6501b2a289b2646"});
+const auth=getAuth(fb),db=getDatabase(fb);
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const show=(id,on)=>{$(id).hidden=!on};
+
+const DEF={
+ title:'Il losco Secret Santa',
+ proud:'Zaccanelli sarebbe fiero di te.',
+ teases:['Sii il primo losco.','Manca all\'appello un secondo losco. Sei tu?','Cercasi terzo losco. Requisiti: nessuno, basta un regalo.','Il posto da quarto losco è ancora libero. Nessuno ha visto niente.','Iscriviti come quinto losco, prima che qualcuno ti rubi il posto.','Si accettano candidature per sesto losco. Discrezione garantita.','Il settimo losco è atteso al punto d\'incontro. Vieni da solo.','Ottavo losco cercasi. Il boss inizia a spazientirsi.','Manca solo il nono losco. Tutti gli occhi sono su di te.','La banda è al completo: nove loschi su nove.'],
+ fakes:['Maria Scida','Signora Russo','Padula (sei una bestia)','Cuomo','Ragazza thailandese di Zaccanelli','Sergio Caputo'],
+ win:'Favoloso! Pensa che poteva uscirti',
+ photo:'face.jpg',glasses:true
+};
+
+// ---------- hero picture ----------
+const HAT='<g transform="rotate(-7 240 150) translate(32 0.4) scale(.9)"><path d="M84 160 C 96 66 186 4 290 6 C 362 9 414 44 434 96 L 404 110 C 388 76 358 60 322 66 C 348 94 380 126 398 158 Z" fill="#d62d22"/><path d="M150 150 C 160 90 210 50 270 40" stroke="#ff6a5c" stroke-width="10" fill="none" stroke-linecap="round" opacity=".5"/><rect x="62" y="144" width="356" height="48" rx="24" fill="#f6f1e7"/><circle cx="424" cy="104" r="26" fill="#f6f1e7"/></g>';
+const SHADES='<g transform="rotate(1.2 218 270)"><path d="M82 264 L110 260 M325 262 L372 254" stroke="#000" stroke-width="6" stroke-linecap="round"/><rect x="107" y="242" width="104" height="54" rx="20" fill="url(#gl)"/><rect x="225" y="244" width="104" height="54" rx="20" fill="url(#gl)"/><path d="M209 258 Q218 251 227 259" stroke="#000" stroke-width="7" fill="none"/><path d="M122 255 L148 253 M240 257 L260 255" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".75"/></g>';
+const CARTOON='<g transform="translate(0 40) scale(2)"><circle cx="120" cy="125" r="112" fill="#143326"/><path d="M22 240 L68 168 L120 214 L172 168 L218 240Z" fill="#9a7448"/><path d="M60 132 Q56 206 120 220 Q184 206 180 132 Q158 158 120 156 Q82 158 60 132Z" fill="#f3ecdf"/><ellipse cx="120" cy="128" rx="54" ry="42" fill="#3b2a21"/><rect x="70" y="112" width="42" height="24" rx="9" fill="#050a07"/><rect x="128" y="112" width="42" height="24" rx="9" fill="#050a07"/><rect x="108" y="118" width="24" height="5" fill="#050a07"/><path d="M88 156 Q104 140 120 150 Q136 140 152 156 Q136 160 120 156 Q104 160 88 156Z" fill="#f3ecdf"/><path d="M62 96 C66 52 108 22 158 26 C190 29 206 50 212 74 L192 82 C184 62 170 56 158 60 C168 72 174 84 178 96Z" fill="#e5382c"/><rect x="54" y="88" width="132" height="24" rx="12" fill="#f3ecdf"/><circle cx="203" cy="82" r="14" fill="#f3ecdf"/></g>';
+function hero(photo,glasses){
+ const safe=typeof photo==='string'&&(photo==='face.jpg'||photo.startsWith('data:image/jpeg;base64,'))?photo:'';
+ $('#pic').innerHTML=safe
+  ?`<svg viewBox="0 -40 480 560" role="img" aria-label="Il losco con il cappello da Babbo Natale"><defs><clipPath id="cl"><circle cx="240" cy="280" r="228"/></clipPath><linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1b1b"/><stop offset="1" stop-color="#000"/></linearGradient></defs><circle cx="240" cy="280" r="236" fill="#e5382c"/><image href="${esc(safe)}" x="0" y="40" width="480" height="480" preserveAspectRatio="xMidYMid slice" clip-path="url(#cl)"/>${glasses?SHADES:''}${HAT}</svg>`
+  :`<svg viewBox="0 -40 480 560" role="img" aria-label="Babbo Natale con occhiali scuri">${CARTOON}</svg>`;
+}
+
+// ---------- shared state ----------
+const params=new URLSearchParams(location.search);
+const G=(params.get('g')||'').replace(/[^a-z0-9]/gi,'');
+let me=null,meta=null,players=new Map(),pLoaded=false,state=null,sLoaded=false,isBoss=false,bossKey='',editing=false,busy=false,shown=false;
+const gp=p=>ref(db,`games/${G}/${p}`);
+const msg=(t,bad,el='#msg')=>{const m=$(el);m.textContent=t||'';m.className='msg'+(bad?' bad':'')};
+const fail=e=>{busy=false;msg('Qualcosa è andato storto: '+(e?.message||e)+'. Riprova.',true);render()};
+const M=k=>(meta&&meta[k]!=null?meta[k]:DEF[k]);
+const fakes=()=>{const f=M('fakes');return Array.isArray(f)&&f.length?f:DEF.fakes};
+const tease=n=>{const t=M('teases');return (Array.isArray(t)&&t[n])||`Cercasi ${n+1}° losco. Fatti avanti.`};
+
+function confirm2(btn,label,fn){
+ if(btn.dataset.sure){delete btn.dataset.sure;btn.classList.remove('sure');fn();return}
+ const old=btn.textContent;btn.dataset.sure=1;btn.classList.add('sure');btn.textContent=label;
+ setTimeout(()=>{if(btn.dataset.sure){delete btn.dataset.sure;btn.classList.remove('sure');btn.textContent=old}},3500);
+}
+
+function render(){
+ if(meta){$('#title').textContent=M('title');document.title=M('title');$('#proud').textContent=M('proud')}
+ const ready=pLoaded&&sLoaded&&meta&&me;
+ show('#loading',!ready);
+ if(!ready)return;
+ const mine=players.get(me),open=!!state?.open,inDraw=open&&Array.isArray(state.ids)&&state.ids.includes(me);
+ $('#phase').innerHTML=open?'Fase: <b>sorteggio aperto</b>':'Fase: <b>iscrizioni aperte</b>';
+ show('#join',!open&&(!mine||editing));
+ $('#joinT').textContent=editing&&mine?'Cambia nome':'Entra nel giro';
+ $('#go').textContent=editing&&mine?'Salva':'Iscrivimi';
+ show('#cancel',editing&&!!mine);
+ show('#inside',!open&&!!mine&&!editing);
+ if(mine)$('#myName').textContent=mine.name;
+ show('#draw',inDraw);
+ show('#late',open&&!inDraw);
+ if(inDraw){
+  const done=!!mine?.drawn;
+  $('#drawT').textContent=done?'Hai già pescato':'Il sorteggio è aperto';
+  $('#drawP').textContent=done?'Il tuo bersaglio resta un segreto tra te e il tuo regalo.':'Quando sei pronto, pesca. Guarda bene che nessuno sbirci lo schermo.';
+  if(!busy){$('#pick').textContent=done?'Mostrami di nuovo il nome':'Pesca il mio nome';$('#pick').hidden=shown}
+  show('#hide',shown&&!busy);show('#drawH',done);
+ } else {shown=false;$('#win').hidden=true;$('#reel').textContent='?';$('#reel').classList.remove('hit')}
+
+ const list=[...players.entries()].sort((a,b)=>(a[1].at||0)-(b[1].at||0));
+ $('#count').textContent=list.length;
+ $('#countL').textContent=list.length===1?'losco registrato':'loschi registrati';
+ $('#empty').textContent=tease(list.length);
+ $('#list').innerHTML=list.map(([id,p])=>{
+  const chip=open?(p.drawn?'<span class="chip ok">ha pescato</span>':(state.ids?.includes(id)?'<span class="chip">deve pescare</span>':'<span class="chip">fuori dal giro</span>')):(id===me?'<span class="chip">sei tu</span>':'');
+  const x=isBoss&&!open?`<button class="x" data-rm="${esc(id)}">Togli</button>`:'';
+  return `<li><span class="n">${esc(p.name)}</span>${chip}${x}</li>`}).join('');
+
+ show('#boss',isBoss);
+ if(isBoss){
+  $('#open').hidden=open;$('#reset').hidden=!open;
+  $('#open').disabled=busy||list.length<3;
+  const drawn=list.filter(([,p])=>p.drawn).length;
+  $('#bossP').textContent=open?`Sorteggio aperto: ${drawn} su ${state.n||state.ids?.length||0} hanno già pescato.`:(list.length<3?'Visibile solo a te. Servono almeno 3 loschi per aprire il sorteggio.':`Visibile solo a te. Ci sono ${list.length} loschi registrati: quando ci sono tutti, apri il sorteggio. Chi si iscrive dopo resta fuori.`);
+  const base=location.origin+location.pathname+'?g='+G;
+  $('#lPub').textContent=base;$('#lBoss').textContent=base+'&k='+bossKey;
+ }
+}
+
+async function save(e){
+ e.preventDefault();if(busy||!me)return;
+ const name=$('#name').value.trim().replace(/\s+/g,' ').slice(0,30);
+ if(!name)return msg('Scrivi un nome.',true);
+ const taken=[...players.entries()].some(([id,p])=>id!==me&&p.name.toLowerCase()===name.toLowerCase());
+ if(taken)return msg('Questo nome è già preso: aggiungi l\'iniziale del cognome.',true);
+ busy=true;$('#go').disabled=true;msg('Ti metto nella lista…');
+ try{
+  const mine=players.get(me);
+  await set(gp('players/'+me),{name,at:mine?.at||Date.now(),drawn:false});
+  editing=false;msg('');
+ }catch(err){$('#go').disabled=false;return fail(err)}
+ busy=false;$('#go').disabled=false;render();
+}
+
+const winLine=el=>{el.hidden=true;el.textContent=M('win')+' '+rnd(fakes())+'.';void el.offsetWidth;el.hidden=false};
+async function spin(reel){
+ const real=[...players.entries()].filter(([id])=>id!==me).map(([,p])=>p.name);
+ const pool=[...real,...fakes()];let d=45,last='';
+ while(d<330){let n;do n=rnd(pool);while(n===last&&pool.length>1);reel.textContent=last=n;await new Promise(r=>setTimeout(r,d));d*=1.13}
+ reel.textContent=rnd(fakes().filter(f=>f!==last));await new Promise(r=>setTimeout(r,650));
+}
+async function pick(){
+ if(busy)return;busy=true;$('#pick').hidden=true;$('#win').hidden=true;msg('');
+ const reel=$('#reel');reel.classList.remove('hit');
+ try{
+  const s=await get(gp('gifts/'+me));
+  const name=s.val()?.name;
+  if(!name)throw new Error('non trovo il tuo bersaglio');
+  if(!reduced)await spin(reel);
+  reel.textContent=name;reel.classList.add('hit');winLine($('#win'));shown=true;
+  if(!players.get(me)?.drawn)await update(gp('players/'+me),{drawn:true});
+ }catch(err){reel.textContent='?';return fail(err)}
+ busy=false;render();
+}
+
+async function openDraw(){
+ if(busy)return;
+ busy=true;render();msg('Mescolo i nomi e li sigillo…',false,'#bossMsg');
+ try{
+  const snap=await get(gp('players'));
+  const all=snap.val()||{};
+  const ids=Object.keys(all).filter(id=>all[id]?.name);
+  if(ids.length<3)throw new Error('servono almeno 3 loschi');
+  for(let i=ids.length-1;i>0;i--){const j=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1);[ids[i],ids[j]]=[ids[j],ids[i]]}
+  const gifts={};
+  ids.forEach((g,i)=>{gifts[g]={name:all[ids[(i+1)%ids.length]].name}});
+  await set(gp('gifts'),gifts);
+  await set(gp('state'),{open:true,n:ids.length,ids,at:Date.now()});
+  msg('Sorteggio aperto. Avvisa i loschi!',false,'#bossMsg');
+ }catch(err){busy=false;msg('Non sono riuscito ad aprire il sorteggio: '+(err?.message||err),true,'#bossMsg');return render()}
+ busy=false;render();
+}
+
+async function resetDraw(){
+ if(busy)return;busy=true;msg('Rimetto tutto come prima…',false,'#bossMsg');
+ try{
+  await remove(gp('state'));await remove(gp('gifts'));
+  for(const [id,p] of players)if(p.drawn)await update(gp('players/'+id),{drawn:false});
+  msg('Sorteggio annullato: le iscrizioni sono di nuovo aperte.',false,'#bossMsg');
+ }catch(err){busy=false;msg('Qualcosa è andato storto: '+(err?.message||err),true,'#bossMsg');return render()}
+ busy=false;render();
+}
+
+// ---------- create a new game ----------
+let upload='';
+function fillDefaults(){
+ $('#mTitle').value=DEF.title;$('#mProud').value=DEF.proud;$('#mTease').value=DEF.teases.join('\n');$('#mFake').value=DEF.fakes.join('\n');$('#mWin').value=DEF.win;
+}
+function picChoice(){return document.querySelector('input[name=pic]:checked').value}
+function previewPic(){const c=picChoice();$('#mFile').hidden=c!=='upload';hero(c==='face'?'face.jpg':c==='upload'?upload:'',c==='face')}
+async function readPhoto(file){
+ const url=URL.createObjectURL(file);
+ const img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ko;i.src=url});
+ const s=Math.min(img.width,img.height),c=document.createElement('canvas');c.width=c.height=480;
+ c.getContext('2d').drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,480,480);
+ URL.revokeObjectURL(url);return c.toDataURL('image/jpeg',.8);
+}
+const lines=v=>v.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,40).map(s=>s.slice(0,120));
+async function createGame(e){
+ e.preventDefault();if(busy||!me)return;
+ const c=picChoice();
+ if(c==='upload'&&!upload)return msg('Scegli prima la foto da caricare.',true,'#mMsg');
+ busy=true;$('#mGo').disabled=true;msg('Preparo il dossier…',false,'#mMsg');
+ try{
+  const id=[...crypto.getRandomValues(new Uint8Array(6))].map(b=>'abcdefghijkmnpqrstuvwxyz23456789'[b%32]).join('');
+  const key=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,'0')).join('');
+  await set(ref(db,'secrets/'+id),key);
+  await set(ref(db,`games/${id}/admins/${me}`),key);
+  await set(ref(db,`games/${id}/meta`),{
+   title:$('#mTitle').value.trim()||DEF.title,proud:$('#mProud').value.trim()||DEF.proud,
+   teases:lines($('#mTease').value).length?lines($('#mTease').value):DEF.teases,
+   fakes:lines($('#mFake').value).length?lines($('#mFake').value):DEF.fakes,
+   win:$('#mWin').value.trim()||DEF.win,
+   photo:c==='face'?'face.jpg':c==='upload'?upload:'',glasses:c==='face',created:Date.now()});
+  location.href=location.pathname+'?g='+id+'&k='+key;
+ }catch(err){busy=false;$('#mGo').disabled=false;msg('Non sono riuscito a crearlo: '+(err?.message||err),true,'#mMsg')}
+}
+
+// ---------- start ----------
+async function startGame(){
+ $('#game').hidden=false;
+ const k=params.get('k');
+ if(k){try{await set(gp('admins/'+me),k)}catch(e){}history.replaceState(null,'',location.pathname+'?g='+G)}
+ try{const a=await get(gp('admins/'+me));bossKey=a.val()||'';isBoss=!!bossKey}catch(e){isBoss=false}
+ onValue(gp('meta'),s=>{
+  meta=s.val();
+  if(!meta){$('#note').textContent='Questo Secret Santa non esiste. Controlla il link.';return}
+  hero(meta.photo,!!meta.glasses);render()},fail);
+ onValue(gp('players'),s=>{players=new Map(Object.entries(s.val()||{}));pLoaded=true;render()},fail);
+ onValue(gp('state'),s=>{state=s.val();sLoaded=true;render()},fail);
+}
+function startMake(){
+ $('#make').hidden=false;$('#phase').textContent='Nuovo Secret Santa';
+ fillDefaults();previewPic();
+ document.querySelectorAll('input[name=pic]').forEach(r=>r.addEventListener('change',previewPic));
+ $('#mFile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{upload=await readPhoto(f);previewPic()}catch(err){msg('Non riesco a leggere questa foto.',true,'#mMsg')}});
+ $('#mform').addEventListener('submit',createGame);
+}
+
+$('#form').addEventListener('submit',save);
+$('#edit').addEventListener('click',()=>{editing=true;$('#name').value=players.get(me)?.name||'';render();$('#name').focus()});
+$('#cancel').addEventListener('click',()=>{editing=false;msg('');render()});
+$('#leave').addEventListener('click',e=>confirm2(e.currentTarget,'Sicuro? Tocca ancora',async()=>{try{await remove(gp('players/'+me));msg('Sei uscito dal giro.')}catch(err){fail(err)}}));
+$('#pick').addEventListener('click',pick);
+$('#hide').addEventListener('click',()=>{shown=false;$('#win').hidden=true;$('#reel').textContent='?';$('#reel').classList.remove('hit');render()});
+$('#open').addEventListener('click',e=>confirm2(e.currentTarget,'Ci sono tutti? Tocca ancora',openDraw));
+$('#reset').addEventListener('click',e=>confirm2(e.currentTarget,'Sicuro? Si ripesca tutto',resetDraw));
+$('#list').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;confirm2(b,'Sicuro?',async()=>{try{await remove(gp('players/'+b.dataset.rm))}catch(err){fail(err)}})});
+document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#'+b.dataset.copy).textContent);b.textContent='Copiato'}catch(e){b.textContent='Tienilo premuto e copia'}setTimeout(()=>b.textContent='Copia',2000)}));
+
+hero(DEF.photo,true);
+const timer=setTimeout(()=>{if(!me||!(pLoaded&&sLoaded))$('#note').textContent='Ci sto mettendo più del solito: controlla la connessione e ricarica la pagina.'},10000);
+onAuthStateChanged(auth,u=>{
+ if(!u||me)return;
+ me=u.uid;
+ if(G)startGame();else startMake();
+});
+signInAnonymously(auth).catch(e=>{clearTimeout(timer);$('#game').hidden=!G;$('#make').hidden=!!G;$('#note').textContent='Non riesco a collegarmi: '+e.message;msg('Non riesco a collegarmi: '+e.message,true,G?'#msg':'#mMsg')});
+</script>
+</body></html>

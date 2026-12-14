@@ -1,0 +1,40 @@
+{
+  "rules": {
+    "secrets": {
+      "$g": {
+        ".write": "auth != null && !data.exists() && newData.isString() && newData.val().length >= 20"
+      }
+    },
+    "games": {
+      "$g": {
+        "meta": {
+          ".read": true,
+          ".write": "auth != null && root.child('secrets/'+$g).exists() && root.child('games/'+$g+'/admins/'+auth.uid).val() === root.child('secrets/'+$g).val()"
+        },
+        "state": {
+          ".read": true,
+          ".write": "auth != null && root.child('secrets/'+$g).exists() && root.child('games/'+$g+'/admins/'+auth.uid).val() === root.child('secrets/'+$g).val()"
+        },
+        "admins": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && auth.uid === $uid && newData.val() === root.child('secrets/'+$g).val()"
+          }
+        },
+        "players": {
+          ".read": true,
+          "$uid": {
+            ".write": "auth != null && (auth.uid === $uid || (auth != null && root.child('secrets/'+$g).exists() && root.child('games/'+$g+'/admins/'+auth.uid).val() === root.child('secrets/'+$g).val()))",
+            ".validate": "newData.hasChildren(['name']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 30"
+          }
+        },
+        "gifts": {
+          ".write": "auth != null && root.child('secrets/'+$g).exists() && root.child('games/'+$g+'/admins/'+auth.uid).val() === root.child('secrets/'+$g).val()",
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid"
+          }
+        }
+      }
+    }
+  }
+}
