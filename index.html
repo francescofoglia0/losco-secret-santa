@@ -59,6 +59,12 @@ input,textarea{flex:1 1 200px;min-height:48px;border-radius:10px;border:1.5px so
 .reel.hit{border:2px solid var(--win);color:var(--win);background:#0f3a22;text-shadow:0 0 22px rgba(93,255,143,.6);animation:win .6s cubic-bezier(.2,1.6,.4,1)}
 .win{font-size:clamp(22px,5.5vw,30px);line-height:1.2;text-align:center;color:var(--win);text-shadow:0 0 18px rgba(93,255,143,.55);margin:-4px 0 18px;animation:win .6s cubic-bezier(.2,1.6,.4,1)}
 .hint{font-size:14px;color:var(--mute)}
+#advice{background:#0f2a1f;border-radius:10px;padding:14px 16px;margin:0 0 16px}
+#advice b{display:block;font-family:"Special Elite",serif;font-weight:400;font-size:19px;color:var(--win);margin-bottom:6px}
+#advice ul{margin:0;padding-left:20px}#advice li{margin:2px 0;overflow-wrap:anywhere}
+#wish{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}
+#wish h3{margin:0 0 4px;font-size:20px;font-family:"Special Elite",serif;font-weight:400}
+#wishT{min-height:120px;resize:vertical;line-height:1.45;margin-bottom:10px}
 .me{margin:0 0 14px!important;color:var(--mute)}
 .wait{padding:14px 16px;margin:0 0 16px;background:#0f2a1f;border-radius:10px}
 .wait h2{margin:0!important}
@@ -91,6 +97,7 @@ input,textarea{flex:1 1 200px;min-height:48px;border-radius:10px;border:1.5px so
   <p id="drawP">Quando sei pronto, pesca. Guarda bene che nessuno sbirci lo schermo.</p>
   <div class="reel" id="reel">?</div>
   <p class="win" id="win" hidden></p>
+  <div id="advice" hidden><b id="adviceT"></b><ul id="adviceL"></ul></div>
   <div class="row"><button class="btn" id="pick">Pesca il mio nome</button><button class="ghost" id="hide" hidden>Nascondi</button></div>
   <p class="hint" id="drawH" hidden>Puoi tornare qui quando vuoi per rivederlo.</p>
   <p class="hint" id="budgetH" hidden></p>
@@ -104,6 +111,12 @@ input,textarea{flex:1 1 200px;min-height:48px;border-radius:10px;border:1.5px so
  <div id="late" hidden>
   <h2>Troppo tardi</h2>
   <p>Il sorteggio è già partito senza di te. Se ti eri iscritto da un altro telefono o browser, riapri il link da lì. Altrimenti chiedi all'organizzatore di rifarlo da capo.</p>
+ </div>
+ <div id="wish" hidden>
+  <h3>La mia lista dei desideri</h3>
+  <p>Scrivi qualche idea, una per riga: chi ti pesca la vedrà sotto il tuo nome. Puoi cambiarla quando vuoi.</p>
+  <textarea id="wishT" maxlength="1500" placeholder="Un libro giallo&#10;Calzini natalizi&#10;Qualcosa di losco"></textarea>
+  <div class="row"><button class="ghost" id="wishGo">Salva la lista</button><span class="hint" id="wishMsg"></span></div>
  </div>
  <p class="msg" id="msg" role="status"></p>
 </section>
@@ -198,6 +211,8 @@ select{flex:1 1 130px;min-height:44px;border-radius:10px;border:1.5px solid var(
    <input id="mWait" maxlength="160">
    <label for="mBudget">Budget del regalo <small>Facoltativo, per esempio 10-20 €.</small></label>
    <input id="mBudget" maxlength="40">
+   <label for="mAdv">Frase sopra la lista dei desideri <small>Compare a chi pesca, sopra la lista di chi gli è uscito.</small></label>
+   <input id="mAdv" maxlength="120">
    <label for="mWin">Frase di vittoria <small>Dopo questa frase compare uno dei nomi finti.</small></label>
    <input id="mWin" maxlength="120">
    <div class="row" style="margin-top:22px"><button class="btn" id="mGo">Crea il Secret Santa</button></div>
@@ -225,6 +240,7 @@ const DEF={
  teases:['Sii il primo losco.','Manca all\'appello un secondo losco. Sei tu?','Cercasi terzo losco. Requisiti: nessuno, basta un regalo.','Il posto da quarto losco è ancora libero. Nessuno ha visto niente.','Iscriviti come quinto losco, prima che qualcuno ti rubi il posto.','Si accettano candidature per sesto losco. Discrezione garantita.','Il settimo losco è atteso al punto d\'incontro. Vieni da solo.','Ottavo losco cercasi. Il boss inizia a spazientirsi.','Manca solo il nono losco. Tutti gli occhi sono su di te.','La banda è al completo: nove loschi su nove.'],
  fakes:['Zia Pina','Il cugino Ottavio','Gennaro del bar','Signora Bianchi','Mario Rossi','Il fidanzato di Ludovica'],
  win:'Favoloso! Pensa che poteva uscirti',
+ advisor:'Gianfranco ti consiglia:',
  wait:'Gianfranco sta finendo le pulizie, attendi che finisca per essere accettato.',
  photo:'',glasses:false
 };
@@ -286,8 +302,9 @@ function render(){
   if(!busy){$('#pick').textContent=done?'Mostrami di nuovo il nome':'Pesca il mio nome';$('#pick').hidden=shown||!!state.paused}
   if(state.paused&&!shown&&!busy){$('#drawT').textContent='Sorteggio in pausa';$('#drawP').textContent='Il capo sta sistemando una cosa. Torna qui tra poco: la pagina si sblocca da sola.'}
   show('#hide',shown&&!busy);show('#drawH',done);
- } else {shown=false;$('#win').hidden=true;$('#reel').textContent='?';$('#reel').classList.remove('hit')}
+ } else {shown=false;hideAdvice();$('#win').hidden=true;$('#reel').textContent='?';$('#reel').classList.remove('hit')}
 
+ watchMyWish();show('#wish',!!myPid());
  const appr=!!meta.approval,isOk=p=>!appr||p.ok===true;
  const all=[...players.entries()].sort((a,b)=>(a[1].at||0)-(b[1].at||0));
  const list=all.filter(([,p])=>isOk(p)),pending=all.filter(([,p])=>!isOk(p));
@@ -344,14 +361,46 @@ async function spin(reel){
  while(d<330){let n;do n=rnd(pool);while(n===last&&pool.length>1);reel.textContent=last=n;await new Promise(r=>setTimeout(r,d));d*=1.13}
  reel.textContent=rnd(fakes().filter(f=>f!==last));await new Promise(r=>setTimeout(r,650));
 }
+// ---------- wishlists ----------
+let wishPid=null,wishLoaded=false,advUnsub=null;
+const pidByName=n=>[...players.entries()].find(([,p])=>p.name===n)?.[0];
+function myPid(){return I?(igift?.who?pidByName(igift.who):null):(players.get(me)?me:null)}
+function watchMyWish(){
+ const pid=myPid();
+ if(pid===wishPid)return;wishPid=pid;wishLoaded=false;
+ if(!pid)return;
+ onValue(gp('wishes/'+pid),s=>{if(pid!==wishPid)return;if(!wishLoaded||document.activeElement?.id!=='wishT')$('#wishT').value=s.val()||'';wishLoaded=true},()=>{});
+}
+async function saveWish(){
+ const pid=myPid();if(!pid)return;
+ const v=$('#wishT').value.split('\n').map(s=>s.trim()).filter(Boolean).join('\n').slice(0,1500);
+ $('#wishMsg').textContent='Salvo…';
+ try{
+  if(I)await set(gp('claims/'+I),me);
+  await set(gp('wishes/'+pid),v);$('#wishMsg').textContent='Lista salvata.'
+ }catch(err){$('#wishMsg').textContent='Non sono riuscito a salvarla: '+(err?.message||err)}
+}
+function showAdvice(target){
+ const pid=pidByName(target);
+ if(advUnsub){advUnsub();advUnsub=null}
+ $('#adviceT').textContent=M('advisor');
+ if(!pid){$('#advice').hidden=true;return}
+ advUnsub=onValue(gp('wishes/'+pid),s=>{
+  const items=(s.val()||'').split('\n').map(x=>x.trim()).filter(Boolean);
+  $('#adviceL').innerHTML=items.length?items.map(x=>`<li>${esc(x)}</li>`).join(''):`<li>${esc(target)} non ha ancora scritto la sua lista. Ripassa più tardi.</li>`;
+  $('#advice').hidden=false;
+ },()=>{$('#advice').hidden=true});
+}
+function hideAdvice(){if(advUnsub){advUnsub();advUnsub=null}$('#advice').hidden=true}
+
 async function pick(){
- if(busy||state?.paused)return;busy=true;$('#pick').hidden=true;$('#win').hidden=true;msg('');
+ if(busy||state?.paused)return;busy=true;$('#pick').hidden=true;$('#win').hidden=true;hideAdvice();msg('');
  const reel=$('#reel');reel.classList.remove('hit');
  try{
   const name=I?igift?.name:(await get(gp('gifts/'+me))).val()?.name;
   if(!name)throw new Error('non trovo il tuo bersaglio');
   if(!reduced)await spin(reel);
-  reel.textContent=name;reel.classList.add('hit');winLine($('#win'));shown=true;
+  reel.textContent=name;reel.classList.add('hit');winLine($('#win'));showAdvice(name);shown=true;
   if(I){if(!igift.drawn){await set(gp('igifts/'+I+'/drawn'),true);igift={...igift,drawn:true}}}
   else if(!players.get(me)?.drawn)await update(gp('players/'+me),{drawn:true});
  }catch(err){reel.textContent='?';return fail(err)}
@@ -415,7 +464,7 @@ async function resetDraw(){
 // ---------- create a new game ----------
 let upload='';
 function fillDefaults(){
- $('#mTitle').value=DEF.title;$('#mProud').value=DEF.proud;$('#mTease').value=DEF.teases.join('\n');$('#mFake').value=DEF.fakes.join('\n');$('#mWin').value=DEF.win;$('#mWait').value=DEF.wait;
+ $('#mTitle').value=DEF.title;$('#mProud').value=DEF.proud;$('#mTease').value=DEF.teases.join('\n');$('#mFake').value=DEF.fakes.join('\n');$('#mWin').value=DEF.win;$('#mAdv').value=DEF.advisor;$('#mWait').value=DEF.wait;
 }
 function picChoice(){return document.querySelector('input[name=pic]:checked').value}
 function previewPic(){const c=picChoice();$('#mFile').hidden=c!=='upload';hero(c==='face'?'face.jpg':c==='upload'?upload:'',c==='face')}
@@ -441,7 +490,7 @@ async function createGame(e){
    title:$('#mTitle').value.trim()||DEF.title,proud:$('#mProud').value.trim()||DEF.proud,
    teases:lines($('#mTease').value).length?lines($('#mTease').value):DEF.teases,
    fakes:lines($('#mFake').value).length?lines($('#mFake').value):DEF.fakes,
-   win:$('#mWin').value.trim()||DEF.win,approval:$('#mAppr').checked,budget:$('#mBudget').value.trim(),wait:$('#mWait').value.trim()||DEF.wait,
+   win:$('#mWin').value.trim()||DEF.win,advisor:$('#mAdv').value.trim()||DEF.advisor,approval:$('#mAppr').checked,budget:$('#mBudget').value.trim(),wait:$('#mWait').value.trim()||DEF.wait,
    photo:c==='face'?'face.jpg':c==='upload'?upload:'',glasses:c==='face',created:Date.now()});
   location.href=location.pathname+'?g='+id+'&k='+key;
  }catch(err){busy=false;$('#mGo').disabled=false;msg('Non sono riuscito a crearlo: '+(err?.message||err),true,'#mMsg')}
@@ -508,7 +557,8 @@ $('#exList').addEventListener('click',async e=>{
  const b=e.target.closest('[data-ex]');if(!b)return;const [x,y]=b.dataset.ex.split('|');
  try{await set(gp('meta/excl'),excl().filter(([a,c])=>!(a===x&&c===y)))}catch(err){msg('Non sono riuscito a toglierla: '+(err?.message||err),true,'#bossMsg')}
 });
-$('#hide').addEventListener('click',()=>{shown=false;$('#win').hidden=true;$('#reel').textContent='?';$('#reel').classList.remove('hit');render()});
+$('#wishGo').addEventListener('click',saveWish);
+$('#hide').addEventListener('click',()=>{shown=false;hideAdvice();$('#win').hidden=true;$('#reel').textContent='?';$('#reel').classList.remove('hit');render()});
 $('#open').addEventListener('click',e=>confirm2(e.currentTarget,'Ci sono tutti? Tocca ancora',openDraw));
 $('#reset').addEventListener('click',e=>confirm2(e.currentTarget,'Sicuro? Si ripesca tutto',resetDraw));
 $('#list').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;confirm2(b,'Sicuro?',async()=>{try{if(invites[b.dataset.rm])await remove(gp('invites/'+b.dataset.rm));await remove(gp('players/'+b.dataset.rm))}catch(err){fail(err)}})});

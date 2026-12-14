@@ -49,6 +49,18 @@
               ".write": "$c.length >= 32 && newData.isBoolean() && data.parent().exists()"
             }
           }
+        },
+        "wishes": {
+          ".read": true,
+          "$pid": {
+            ".write": "auth != null && (auth.uid === $pid || (auth != null && root.child('secrets/'+$g).exists() && root.child('games/'+$g+'/admins/'+auth.uid).val() === root.child('secrets/'+$g).val()) || ($pid.beginsWith('inv') && root.child('games/'+$g+'/invites/'+$pid).exists() && root.child('games/'+$g+'/claims/'+root.child('games/'+$g+'/invites/'+$pid).val()).val() === auth.uid))",
+            ".validate": "newData.isString() && newData.val().length <= 1500"
+          }
+        },
+        "claims": {
+          "$c": {
+            ".write": "auth != null && $c.length >= 32 && newData.val() === auth.uid && root.child('games/'+$g+'/igifts/'+$c).exists()"
+          }
         }
       }
     }
