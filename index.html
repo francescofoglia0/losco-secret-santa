@@ -60,10 +60,10 @@ input,textarea{flex:1 1 200px;min-height:48px;border-radius:10px;border:1.5px so
 .win{font-size:clamp(22px,5.5vw,30px);line-height:1.2;text-align:center;color:var(--win);text-shadow:0 0 18px rgba(93,255,143,.55);margin:-4px 0 18px;animation:win .6s cubic-bezier(.2,1.6,.4,1)}
 .hint{font-size:14px;color:var(--mute)}
 .me{margin:0 0 14px!important;color:var(--mute)}
-.wait{border-left:4px solid var(--red);padding:12px 16px;margin:0 0 12px;background:#0f2a1f;border-radius:0 10px 10px 0}
+.wait{padding:14px 16px;margin:0 0 16px;background:#0f2a1f;border-radius:10px}
 .wait h2{margin:0!important}
 .wait p{font-size:18px;line-height:1.4;color:var(--ink)!important;margin:6px 0 0!important}
-#insideP{margin:0 0 16px}
+#waitBox #insideP{font-size:14px;color:var(--mute)!important;margin:6px 0 0!important}
 </style>
 <main class="wrap" id="game" hidden><div class="grid">
 <section class="card">
@@ -82,8 +82,7 @@ input,textarea{flex:1 1 200px;min-height:48px;border-radius:10px;border:1.5px so
  <div id="inside" hidden>
   <p class="proud" id="proud"></p>
   <p class="me">Iscritto come <span class="who" id="myName"></span></p>
-  <div class="wait" id="waitBox"><h2 id="insideT">Sei dentro</h2><p id="waitP" hidden></p></div>
-  <p class="hint" id="insideP"></p>
+  <div class="wait" id="waitBox"><h2 id="insideT">Sei dentro</h2><p id="waitP" hidden></p><p class="hint" id="insideP"></p></div>
   <div class="row"><button class="ghost" id="edit">Cambia nome</button><button class="ghost" id="leave">Esci dal giro</button></div>
  </div>
 
@@ -272,7 +271,7 @@ function render(){
  const list=all.filter(([,p])=>isOk(p)),pending=all.filter(([,p])=>!isOk(p));
  const waiting=!!mine&&!isOk(mine);
  $('#insideT').textContent=waiting?'In attesa':'Sei dentro';
- $('#insideP').textContent=(waiting?'Appena l\'organizzatore ti accetta comparirai nella lista dei loschi.':'Ora aspetta che l\'organizzatore apra il sorteggio: questa pagina si aggiorna da sola.')+' Per pescare torna qui da questo stesso telefono o browser.';
+ $('#insideP').textContent=(waiting?'Appena ha finito, il capo ti accetta e comparirai nella lista dei loschi.':'Ora aspetta che l\'organizzatore apra il sorteggio: questa pagina si aggiorna da sola.')+' Per pescare torna qui da questo stesso telefono o browser.';
  show('#waitP',waiting);if(waiting)$('#waitP').textContent=M('wait');
  $('#count').textContent=list.length;
  $('#countL').textContent=list.length===1?'losco registrato':'loschi registrati';
