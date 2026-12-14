@@ -137,7 +137,7 @@ select{flex:1 1 130px;min-height:44px;border-radius:10px;border:1.5px solid var(
  <section class="card" id="boss" hidden>
   <h2>Pannello del capo</h2>
   <p id="bossP">Visibile solo a te.</p>
-  <div class="row"><button class="btn" id="open">Apri il sorteggio</button><button class="ghost" id="reset" hidden>Annulla e rifai da capo</button></div>
+  <div class="row"><button class="btn" id="open">Apri il sorteggio</button><button class="ghost" id="pause" hidden>Metti in pausa</button><button class="ghost" id="reset" hidden>Annulla e rifai da capo</button></div>
   <div id="invBox">
    <h3 style="margin:18px 0 4px;font-size:18px">Aggiungi tu un losco</h3>
    <p>Per chi non può iscriversi da solo. Ricevi un link personale da mandargli: con quello pesca da qualsiasi telefono. Chi ha il link può vedere il suo bersaglio, quindi tu non aprirlo.</p>
@@ -262,7 +262,7 @@ function render(){
  show('#loading',!ready);
  if(!ready)return;
  const mine=I?null:players.get(me),open=!!state?.open,inDraw=I?(open&&!!igift):(open&&Array.isArray(state.ids)&&state.ids.includes(me));
- $('#phase').innerHTML=open?'Fase: <b>sorteggio aperto</b>':'Fase: <b>iscrizioni aperte</b>';
+ $('#phase').innerHTML=open?(state.paused?'Fase: <b>sorteggio in pausa</b>':'Fase: <b>sorteggio aperto</b>'):'Fase: <b>iscrizioni aperte</b>';
  show('#join',!I&&!open&&(!mine||editing));
  $('#joinT').textContent=editing&&mine?'Cambia nome':'Entra nel giro';
  $('#go').textContent=editing&&mine?'Salva':'Iscrivimi';
@@ -280,7 +280,8 @@ function render(){
   const done=I?!!igift?.drawn:!!mine?.drawn;
   $('#drawT').textContent=done?'Hai già pescato':'Il sorteggio è aperto';
   $('#drawP').textContent=done?'Il tuo bersaglio resta un segreto tra te e il tuo regalo.':'Quando sei pronto, pesca. Guarda bene che nessuno sbirci lo schermo.';
-  if(!busy){$('#pick').textContent=done?'Mostrami di nuovo il nome':'Pesca il mio nome';$('#pick').hidden=shown}
+  if(!busy){$('#pick').textContent=done?'Mostrami di nuovo il nome':'Pesca il mio nome';$('#pick').hidden=shown||!!state.paused}
+  if(state.paused&&!shown&&!busy){$('#drawT').textContent='Sorteggio in pausa';$('#drawP').textContent='Il capo sta sistemando una cosa. Torna qui tra poco: la pagina si sblocca da sola.'}
   show('#hide',shown&&!busy);show('#drawH',done);
  } else {shown=false;$('#win').hidden=true;$('#reel').textContent='?';$('#reel').classList.remove('hit')}
 
@@ -309,7 +310,7 @@ function render(){
   $('#pendList').innerHTML=pending.map(([id,p])=>`<li><span class="n">${esc(p.name)}</span><button class="x" data-acc="${esc(id)}">Accetta</button><button class="x" data-rej="${esc(id)}">Rifiuta</button></li>`).join('');
  }
  if(isBoss){
-  $('#open').hidden=open;$('#reset').hidden=!open;
+  $('#open').hidden=open;$('#reset').hidden=!open;$('#pause').hidden=!open;$('#pause').textContent=state?.paused?'Riprendi il sorteggio':'Metti in pausa';
   $('#open').disabled=busy||list.length<3;
   const drawn=list.filter(([,p])=>p.drawn).length;
   $('#bossP').textContent=open?`Sorteggio aperto: ${drawn} su ${state.n||state.ids?.length||0} hanno già pescato.`:(list.length<3?'Visibile solo a te. Servono almeno 3 loschi per aprire il sorteggio.':`Visibile solo a te. Ci sono ${list.length} loschi registrati: quando ci sono tutti, apri il sorteggio. Chi si iscrive dopo resta fuori.`);
@@ -341,7 +342,7 @@ async function spin(reel){
  reel.textContent=rnd(fakes().filter(f=>f!==last));await new Promise(r=>setTimeout(r,650));
 }
 async function pick(){
- if(busy)return;busy=true;$('#pick').hidden=true;$('#win').hidden=true;msg('');
+ if(busy||state?.paused)return;busy=true;$('#pick').hidden=true;$('#win').hidden=true;msg('');
  const reel=$('#reel');reel.classList.remove('hit');
  try{
   const name=I?igift?.name:(await get(gp('gifts/'+me))).val()?.name;
@@ -473,6 +474,7 @@ $('#edit').addEventListener('click',()=>{editing=true;$('#name').value=players.g
 $('#cancel').addEventListener('click',()=>{editing=false;msg('');render()});
 $('#leave').addEventListener('click',e=>confirm2(e.currentTarget,'Sicuro? Tocca ancora',async()=>{try{await remove(gp('players/'+me));msg('Sei uscito dal giro.')}catch(err){fail(err)}}));
 $('#pick').addEventListener('click',pick);
+$('#pause').addEventListener('click',async()=>{try{await update(gp('state'),{paused:!state?.paused})}catch(err){msg('Non ci sono riuscito: '+(err?.message||err),true,'#bossMsg')}});
 $('#invAdd').addEventListener('click',async()=>{
  const name=$('#invName').value.trim().replace(/\s+/g,' ').slice(0,30);
  if(!name)return msg('Scrivi il nome di chi vuoi aggiungere.',true,'#bossMsg');
