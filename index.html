@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Il losco Secret Santa</title>
+<title>Secret Santa</title>
 <meta name="description" content="Iscriviti, aspetta il segnale e pesca il tuo bersaglio. Nessuno sa niente.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
@@ -36,7 +36,7 @@ h1{font-size:clamp(34px,7vw,52px);line-height:1.05;margin:0}
 <header><div class="wrap hero">
 <div id="pic"></div>
 <div>
-<h1 id="title">Il losco Secret Santa</h1>
+<h1 id="title">Secret Santa</h1>
 <p class="sub" id="sub">Scrivi il tuo nome, aspetta il segnale, poi pesca il tuo bersaglio. Solo tu saprai chi ti è toccato: nemmeno l'organizzatore lo vede.</p>
 <span class="phase" id="phase">Sto aprendo il dossier…</span>
 </div>
@@ -161,9 +161,8 @@ select{flex:1 1 130px;min-height:44px;border-radius:10px;border:1.5px solid var(
    <input id="mTitle" maxlength="60" required>
    <label>Foto in alto</label>
    <div class="pics">
-    <label><input type="radio" name="pic" value="face" checked> Il signore col cappello</label>
+    <label><input type="radio" name="pic" value="none" checked> Il disegno</label>
     <label><input type="radio" name="pic" value="upload"> Carica una foto</label>
-    <label><input type="radio" name="pic" value="none"> Il disegno</label>
    </div>
    <input type="file" id="mFile" accept="image/*" hidden style="margin-top:10px">
    <label for="mProud">Frase quando qualcuno si iscrive</label>
@@ -194,12 +193,12 @@ const rnd=a=>a[Math.floor(Math.random()*a.length)];
 const show=(id,on)=>{$(id).hidden=!on};
 
 const DEF={
- title:'Il losco Secret Santa',
- proud:'Zaccanelli sarebbe fiero di te.',
+ title:'Secret Santa',
+ proud:'Gianfranco sarebbe fiero di te.',
  teases:['Sii il primo losco.','Manca all\'appello un secondo losco. Sei tu?','Cercasi terzo losco. Requisiti: nessuno, basta un regalo.','Il posto da quarto losco è ancora libero. Nessuno ha visto niente.','Iscriviti come quinto losco, prima che qualcuno ti rubi il posto.','Si accettano candidature per sesto losco. Discrezione garantita.','Il settimo losco è atteso al punto d\'incontro. Vieni da solo.','Ottavo losco cercasi. Il boss inizia a spazientirsi.','Manca solo il nono losco. Tutti gli occhi sono su di te.','La banda è al completo: nove loschi su nove.'],
- fakes:['Maria Scida','Signora Russo','Padula (sei una bestia)','Cuomo','Ragazza thailandese di Zaccanelli','Sergio Caputo'],
+ fakes:['Zia Pina','Il cugino Ottavio','Gennaro del bar','Signora Bianchi','Mario Rossi','Il fidanzato di Ludovica'],
  win:'Favoloso! Pensa che poteva uscirti',
- photo:'face.jpg',glasses:true
+ photo:'',glasses:false
 };
 
 // ---------- hero picture ----------
@@ -438,7 +437,7 @@ $('#reset').addEventListener('click',e=>confirm2(e.currentTarget,'Sicuro? Si rip
 $('#list').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;confirm2(b,'Sicuro?',async()=>{try{await remove(gp('players/'+b.dataset.rm))}catch(err){fail(err)}})});
 document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#'+b.dataset.copy).textContent);b.textContent='Copiato'}catch(e){b.textContent='Tienilo premuto e copia'}setTimeout(()=>b.textContent='Copia',2000)}));
 
-hero(DEF.photo,true);
+if(!G)hero('',false);
 const timer=setTimeout(()=>{if(!me||!(pLoaded&&sLoaded))$('#note').textContent='Ci sto mettendo più del solito: controlla la connessione e ricarica la pagina.'},10000);
 onAuthStateChanged(auth,u=>{
  if(!u||me)return;
