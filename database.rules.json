@@ -25,7 +25,10 @@
           ".read": true,
           "$uid": {
             ".write": "auth != null && (auth.uid === $uid || (auth != null && root.child('secrets/'+$g).exists() && root.child('games/'+$g+'/admins/'+auth.uid).val() === root.child('secrets/'+$g).val()))",
-            ".validate": "newData.hasChildren(['name']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 30"
+            ".validate": "newData.hasChildren(['name']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 30",
+            "ok": {
+              ".validate": "newData.val() === data.val() || (auth != null && root.child('secrets/'+$g).exists() && root.child('games/'+$g+'/admins/'+auth.uid).val() === root.child('secrets/'+$g).val())"
+            }
           }
         },
         "gifts": {

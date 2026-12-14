@@ -59,6 +59,7 @@ input,textarea{flex:1 1 200px;min-height:48px;border-radius:10px;border:1.5px so
 .reel.hit{border:2px solid var(--win);color:var(--win);background:#0f3a22;text-shadow:0 0 22px rgba(93,255,143,.6);animation:win .6s cubic-bezier(.2,1.6,.4,1)}
 .win{font-size:clamp(22px,5.5vw,30px);line-height:1.2;text-align:center;color:var(--win);text-shadow:0 0 18px rgba(93,255,143,.55);margin:-4px 0 18px;animation:win .6s cubic-bezier(.2,1.6,.4,1)}
 .hint{font-size:14px;color:var(--mute)}
+.wait{font-size:18px;line-height:1.4;color:var(--ink);border-left:4px solid var(--red);padding:8px 12px;margin:0 0 16px;background:#0f2a1f;border-radius:0 8px 8px 0}
 </style>
 <main class="wrap" id="game" hidden><div class="grid">
 <section class="card">
@@ -76,8 +77,9 @@ input,textarea{flex:1 1 200px;min-height:48px;border-radius:10px;border:1.5px so
 
  <div id="inside" hidden>
   <p class="proud" id="proud"></p>
-  <h2>Sei dentro</h2>
-  <p>Iscritto come <span class="who" id="myName"></span>. Ora aspetta che l'organizzatore apra il sorteggio: questa pagina si aggiorna da sola. Per pescare torna qui da questo stesso telefono o browser.</p>
+  <p class="wait" id="waitP" hidden></p>
+  <h2 id="insideT">Sei dentro</h2>
+  <p>Iscritto come <span class="who" id="myName"></span>. <span id="insideP">Ora aspetta che l'organizzatore apra il sorteggio: questa pagina si aggiorna da sola.</span> Per pescare torna qui da questo stesso telefono o browser.</p>
   <div class="row"><button class="ghost" id="edit">Cambia nome</button><button class="ghost" id="leave">Esci dal giro</button></div>
  </div>
 
@@ -128,6 +130,11 @@ select{flex:1 1 130px;min-height:44px;border-radius:10px;border:1.5px solid var(
   <h2>Pannello del capo</h2>
   <p id="bossP">Visibile solo a te.</p>
   <div class="row"><button class="btn" id="open">Apri il sorteggio</button><button class="ghost" id="reset" hidden>Annulla e rifai da capo</button></div>
+  <div id="pend" hidden>
+   <h3 style="margin:18px 0 4px;font-size:18px">Da accettare</h3>
+   <p>Accetta chi conosci, rifiuta doppioni e sconosciuti. Nel sorteggio entra solo chi è accettato.</p>
+   <ul class="list" id="pendList"></ul>
+  </div>
   <div id="rules">
    <h3>Coppie che non devono pescarsi</h3>
    <p>Per esempio due fidanzati: nessuno dei due potrà pescare l'altro. Impostale prima di aprire il sorteggio.</p>
@@ -171,6 +178,9 @@ select{flex:1 1 130px;min-height:44px;border-radius:10px;border:1.5px solid var(
    <textarea id="mTease" rows="10"></textarea>
    <label for="mFake">Nomi finti nel rullo del sorteggio <small>Uno per riga.</small></label>
    <textarea id="mFake" rows="6"></textarea>
+   <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="mAppr" style="width:auto;min-height:0;flex:none"> Accetto io chi si iscrive</label>
+   <label for="mWait">Frase per chi aspetta di essere accettato</label>
+   <input id="mWait" maxlength="160">
    <label for="mWin">Frase di vittoria <small>Dopo questa frase compare uno dei nomi finti.</small></label>
    <input id="mWin" maxlength="120">
    <div class="row" style="margin-top:22px"><button class="btn" id="mGo">Crea il Secret Santa</button></div>
@@ -198,6 +208,7 @@ const DEF={
  teases:['Sii il primo losco.','Manca all\'appello un secondo losco. Sei tu?','Cercasi terzo losco. Requisiti: nessuno, basta un regalo.','Il posto da quarto losco è ancora libero. Nessuno ha visto niente.','Iscriviti come quinto losco, prima che qualcuno ti rubi il posto.','Si accettano candidature per sesto losco. Discrezione garantita.','Il settimo losco è atteso al punto d\'incontro. Vieni da solo.','Ottavo losco cercasi. Il boss inizia a spazientirsi.','Manca solo il nono losco. Tutti gli occhi sono su di te.','La banda è al completo: nove loschi su nove.'],
  fakes:['Zia Pina','Il cugino Ottavio','Gennaro del bar','Signora Bianchi','Mario Rossi','Il fidanzato di Ludovica'],
  win:'Favoloso! Pensa che poteva uscirti',
+ wait:'Gianfranco sta finendo le pulizie, attendi che finisca per essere accettato.',
  photo:'',glasses:false
 };
 
@@ -252,7 +263,13 @@ function render(){
   show('#hide',shown&&!busy);show('#drawH',done);
  } else {shown=false;$('#win').hidden=true;$('#reel').textContent='?';$('#reel').classList.remove('hit')}
 
- const list=[...players.entries()].sort((a,b)=>(a[1].at||0)-(b[1].at||0));
+ const appr=!!meta.approval,isOk=p=>!appr||p.ok===true;
+ const all=[...players.entries()].sort((a,b)=>(a[1].at||0)-(b[1].at||0));
+ const list=all.filter(([,p])=>isOk(p)),pending=all.filter(([,p])=>!isOk(p));
+ const waiting=!!mine&&!isOk(mine);
+ $('#insideT').textContent=waiting?'In attesa':'Sei dentro';
+ $('#insideP').textContent=waiting?'Appena l\'organizzatore ti accetta comparirai nella lista dei loschi.':'Ora aspetta che l\'organizzatore apra il sorteggio: questa pagina si aggiorna da sola.';
+ show('#waitP',waiting);if(waiting)$('#waitP').textContent=M('wait');
  $('#count').textContent=list.length;
  $('#countL').textContent=list.length===1?'losco registrato':'loschi registrati';
  $('#empty').textContent=tease(list.length);
@@ -262,7 +279,11 @@ function render(){
   return `<li><span class="n">${esc(p.name)}</span>${chip}${x}</li>`}).join('');
 
  show('#boss',isBoss);
- if(isBoss)renderRules(list,open);
+ if(isBoss){
+  renderRules(list,open);
+  show('#pend',!open&&pending.length>0);
+  $('#pendList').innerHTML=pending.map(([id,p])=>`<li><span class="n">${esc(p.name)}</span><button class="x" data-acc="${esc(id)}">Accetta</button><button class="x" data-rej="${esc(id)}">Rifiuta</button></li>`).join('');
+ }
  if(isBoss){
   $('#open').hidden=open;$('#reset').hidden=!open;
   $('#open').disabled=busy||list.length<3;
@@ -282,7 +303,7 @@ async function save(e){
  busy=true;$('#go').disabled=true;msg('Ti metto nella lista…');
  try{
   const mine=players.get(me);
-  await set(gp('players/'+me),{name,at:mine?.at||Date.now(),drawn:false});
+  await set(gp('players/'+me),{name,at:mine?.at||Date.now(),drawn:false,...(mine?.ok===true?{ok:true}:{})});
   editing=false;msg('');
  }catch(err){$('#go').disabled=false;return fail(err)}
  busy=false;$('#go').disabled=false;render();
@@ -337,7 +358,7 @@ async function openDraw(){
  try{
   const snap=await get(gp('players'));
   const all=snap.val()||{};
-  const ids=Object.keys(all).filter(id=>all[id]?.name);
+  const ids=Object.keys(all).filter(id=>all[id]?.name&&(!meta.approval||all[id].ok===true));
   if(ids.length<3)throw new Error('servono almeno 3 loschi');
   const pairs=assign(ids);
   if(!pairs)throw new Error('con queste regole non esiste un sorteggio possibile: togline qualcuna');
@@ -363,7 +384,7 @@ async function resetDraw(){
 // ---------- create a new game ----------
 let upload='';
 function fillDefaults(){
- $('#mTitle').value=DEF.title;$('#mProud').value=DEF.proud;$('#mTease').value=DEF.teases.join('\n');$('#mFake').value=DEF.fakes.join('\n');$('#mWin').value=DEF.win;
+ $('#mTitle').value=DEF.title;$('#mProud').value=DEF.proud;$('#mTease').value=DEF.teases.join('\n');$('#mFake').value=DEF.fakes.join('\n');$('#mWin').value=DEF.win;$('#mWait').value=DEF.wait;
 }
 function picChoice(){return document.querySelector('input[name=pic]:checked').value}
 function previewPic(){const c=picChoice();$('#mFile').hidden=c!=='upload';hero(c==='face'?'face.jpg':c==='upload'?upload:'',c==='face')}
@@ -389,7 +410,7 @@ async function createGame(e){
    title:$('#mTitle').value.trim()||DEF.title,proud:$('#mProud').value.trim()||DEF.proud,
    teases:lines($('#mTease').value).length?lines($('#mTease').value):DEF.teases,
    fakes:lines($('#mFake').value).length?lines($('#mFake').value):DEF.fakes,
-   win:$('#mWin').value.trim()||DEF.win,
+   win:$('#mWin').value.trim()||DEF.win,approval:$('#mAppr').checked,wait:$('#mWait').value.trim()||DEF.wait,
    photo:c==='face'?'face.jpg':c==='upload'?upload:'',glasses:c==='face',created:Date.now()});
   location.href=location.pathname+'?g='+id+'&k='+key;
  }catch(err){busy=false;$('#mGo').disabled=false;msg('Non sono riuscito a crearlo: '+(err?.message||err),true,'#mMsg')}
@@ -421,6 +442,11 @@ $('#edit').addEventListener('click',()=>{editing=true;$('#name').value=players.g
 $('#cancel').addEventListener('click',()=>{editing=false;msg('');render()});
 $('#leave').addEventListener('click',e=>confirm2(e.currentTarget,'Sicuro? Tocca ancora',async()=>{try{await remove(gp('players/'+me));msg('Sei uscito dal giro.')}catch(err){fail(err)}}));
 $('#pick').addEventListener('click',pick);
+$('#pendList').addEventListener('click',async e=>{
+ const a=e.target.closest('[data-acc]'),r=e.target.closest('[data-rej]');
+ if(a){try{await update(gp('players/'+a.dataset.acc),{ok:true})}catch(err){msg('Non sono riuscito ad accettarlo: '+(err?.message||err),true,'#bossMsg')}}
+ if(r)confirm2(r,'Sicuro?',async()=>{try{await remove(gp('players/'+r.dataset.rej))}catch(err){msg('Non sono riuscito a rifiutarlo: '+(err?.message||err),true,'#bossMsg')}});
+});
 $('#exAdd').addEventListener('click',async()=>{
  const a=$('#exA').value,b=$('#exB').value;
  if(!a||!b||a===b)return msg('Scegli due loschi diversi.',true,'#bossMsg');
