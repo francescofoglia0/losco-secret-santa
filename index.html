@@ -109,6 +109,10 @@ input,textarea{flex:1 1 200px;min-height:48px;border-radius:10px;border:1.5px so
 .count{font-size:44px;line-height:1;font-family:"Special Elite",serif;color:var(--red2);margin-right:8px}
 .empty{color:var(--mute);margin:10px 0 0}
 #boss{margin-top:18px;border-color:var(--red)}
+#rules{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+#rules h3{margin:0 0 4px;font-size:18px}
+select{flex:1 1 130px;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:#0c2018;color:var(--ink);padding:8px 10px;font:inherit;font-size:16px}
+#exList{margin-top:10px}
 .links{display:grid;gap:10px;margin:16px 0 4px}
 .links div{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .links code{flex:1 1 220px;font-size:13px;background:#0a1b14;border:1px solid var(--line);border-radius:8px;padding:8px 10px;overflow-wrap:anywhere;color:var(--mute)}
@@ -124,6 +128,12 @@ input,textarea{flex:1 1 200px;min-height:48px;border-radius:10px;border:1.5px so
   <h2>Pannello del capo</h2>
   <p id="bossP">Visibile solo a te.</p>
   <div class="row"><button class="btn" id="open">Apri il sorteggio</button><button class="ghost" id="reset" hidden>Annulla e rifai da capo</button></div>
+  <div id="rules">
+   <h3>Coppie che non devono pescarsi</h3>
+   <p>Per esempio due fidanzati: nessuno dei due potrà pescare l'altro. Impostale prima di aprire il sorteggio.</p>
+   <div class="row"><select id="exA" aria-label="Primo losco"></select><select id="exB" aria-label="Secondo losco"></select><button class="ghost" id="exAdd">Aggiungi</button></div>
+   <ul class="list" id="exList"></ul>
+  </div>
   <div class="links">
    <div><b>Link per i loschi</b><code id="lPub"></code><button class="ghost" data-copy="lPub">Copia</button></div>
    <div><b>Link del capo (non darlo a nessuno)</b><code id="lBoss"></code><button class="ghost" data-copy="lBoss">Copia</button></div>
@@ -253,6 +263,7 @@ function render(){
   return `<li><span class="n">${esc(p.name)}</span>${chip}${x}</li>`}).join('');
 
  show('#boss',isBoss);
+ if(isBoss)renderRules(list,open);
  if(isBoss){
   $('#open').hidden=open;$('#reset').hidden=!open;
   $('#open').disabled=busy||list.length<3;
@@ -299,6 +310,28 @@ async function pick(){
  busy=false;render();
 }
 
+const excl=()=>(Array.isArray(meta?.excl)?meta.excl:[]).filter(e=>Array.isArray(e)&&e.length===2);
+const banned=(a,b)=>excl().some(([x,y])=>(x===a&&y===b)||(x===b&&y===a));
+let exSig='';
+function renderRules(list,open){
+ show('#rules',!open);
+ const sig=list.map(([id,p])=>id+':'+p.name).join('|');
+ if(sig!==exSig&&!['exA','exB'].includes(document.activeElement?.id)){
+  exSig=sig;const opts=list.map(([id,p])=>`<option value="${esc(id)}">${esc(p.name)}</option>`).join('');
+  $('#exA').innerHTML=opts;$('#exB').innerHTML=opts;if(list.length>1)$('#exB').selectedIndex=1;
+ }
+ const name=id=>players.get(id)?.name;
+ const rows=excl().filter(([a,b])=>name(a)&&name(b));
+ $('#exList').innerHTML=rows.length?rows.map(([a,b])=>`<li><span class="n">${esc(name(a))} e ${esc(name(b))}</span><button class="x" data-ex="${esc(a)}|${esc(b)}">Togli</button></li>`).join(''):'<li><span class="n" style="color:var(--mute)">Nessuna regola per ora.</span></li>';
+}
+function assign(ids){
+ const ok=(g,r)=>g!==r&&!banned(g,r);
+ const rand=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n;
+ const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rand(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+ for(let t=0;t<3000;t++){const c=shuffle([...ids]);if(c.every((g,i)=>ok(g,c[(i+1)%c.length])))return Object.fromEntries(c.map((g,i)=>[g,c[(i+1)%c.length]]))}
+ for(let t=0;t<30000;t++){const r=shuffle([...ids]);if(ids.every((g,i)=>ok(g,r[i])))return Object.fromEntries(ids.map((g,i)=>[g,r[i]]))}
+ return null;
+}
 async function openDraw(){
  if(busy)return;
  busy=true;render();msg('Mescolo i nomi e li sigillo…',false,'#bossMsg');
@@ -307,9 +340,10 @@ async function openDraw(){
   const all=snap.val()||{};
   const ids=Object.keys(all).filter(id=>all[id]?.name);
   if(ids.length<3)throw new Error('servono almeno 3 loschi');
-  for(let i=ids.length-1;i>0;i--){const j=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1);[ids[i],ids[j]]=[ids[j],ids[i]]}
+  const pairs=assign(ids);
+  if(!pairs)throw new Error('con queste regole non esiste un sorteggio possibile: togline qualcuna');
   const gifts={};
-  ids.forEach((g,i)=>{gifts[g]={name:all[ids[(i+1)%ids.length]].name}});
+  for(const g of ids)gifts[g]={name:all[pairs[g]].name};
   await set(gp('gifts'),gifts);
   await set(gp('state'),{open:true,n:ids.length,ids,at:Date.now()});
   msg('Sorteggio aperto. Avvisa i loschi!',false,'#bossMsg');
@@ -371,7 +405,7 @@ async function startGame(){
  onValue(gp('meta'),s=>{
   meta=s.val();
   if(!meta){$('#note').textContent='Questo Secret Santa non esiste. Controlla il link.';return}
-  hero(meta.photo,!!meta.glasses);render()},fail);
+  hero(meta.photo,!!meta.glasses);exSig='';render()},fail);
  onValue(gp('players'),s=>{players=new Map(Object.entries(s.val()||{}));pLoaded=true;render()},fail);
  onValue(gp('state'),s=>{state=s.val();sLoaded=true;render()},fail);
 }
@@ -388,6 +422,16 @@ $('#edit').addEventListener('click',()=>{editing=true;$('#name').value=players.g
 $('#cancel').addEventListener('click',()=>{editing=false;msg('');render()});
 $('#leave').addEventListener('click',e=>confirm2(e.currentTarget,'Sicuro? Tocca ancora',async()=>{try{await remove(gp('players/'+me));msg('Sei uscito dal giro.')}catch(err){fail(err)}}));
 $('#pick').addEventListener('click',pick);
+$('#exAdd').addEventListener('click',async()=>{
+ const a=$('#exA').value,b=$('#exB').value;
+ if(!a||!b||a===b)return msg('Scegli due loschi diversi.',true,'#bossMsg');
+ if(banned(a,b))return msg('Questa coppia c\'è già.',true,'#bossMsg');
+ try{await set(gp('meta/excl'),[...excl(),[a,b]]);msg('Regola aggiunta.',false,'#bossMsg')}catch(err){msg('Non sono riuscito a salvarla: '+(err?.message||err),true,'#bossMsg')}
+});
+$('#exList').addEventListener('click',async e=>{
+ const b=e.target.closest('[data-ex]');if(!b)return;const [x,y]=b.dataset.ex.split('|');
+ try{await set(gp('meta/excl'),excl().filter(([a,c])=>!(a===x&&c===y)))}catch(err){msg('Non sono riuscito a toglierla: '+(err?.message||err),true,'#bossMsg')}
+});
 $('#hide').addEventListener('click',()=>{shown=false;$('#win').hidden=true;$('#reel').textContent='?';$('#reel').classList.remove('hit');render()});
 $('#open').addEventListener('click',e=>confirm2(e.currentTarget,'Ci sono tutti? Tocca ancora',openDraw));
 $('#reset').addEventListener('click',e=>confirm2(e.currentTarget,'Sicuro? Si ripesca tutto',resetDraw));
