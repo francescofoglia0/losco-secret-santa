@@ -95,6 +95,11 @@ input,textarea{flex:1 1 200px;min-height:48px;border-radius:10px;border:1.5px so
   <p class="hint" id="drawH" hidden>Puoi tornare qui quando vuoi per rivederlo.</p>
  </div>
 
+ <div id="invWait" hidden>
+  <h2 id="invT">Ciao!</h2>
+  <p id="invP"></p>
+ </div>
+
  <div id="late" hidden>
   <h2>Troppo tardi</h2>
   <p>Il sorteggio è già partito senza di te. Se ti eri iscritto da un altro telefono o browser, riapri il link da lì. Altrimenti chiedi all'organizzatore di rifarlo da capo.</p>
@@ -133,6 +138,12 @@ select{flex:1 1 130px;min-height:44px;border-radius:10px;border:1.5px solid var(
   <h2>Pannello del capo</h2>
   <p id="bossP">Visibile solo a te.</p>
   <div class="row"><button class="btn" id="open">Apri il sorteggio</button><button class="ghost" id="reset" hidden>Annulla e rifai da capo</button></div>
+  <div id="invBox">
+   <h3 style="margin:18px 0 4px;font-size:18px">Aggiungi tu un losco</h3>
+   <p>Per chi non può iscriversi da solo. Ricevi un link personale da mandargli: con quello pesca da qualsiasi telefono. Chi ha il link può vedere il suo bersaglio, quindi tu non aprirlo.</p>
+   <div class="row" id="invRow"><input id="invName" maxlength="30" placeholder="Nome, es. Nonna Rina" style="flex:1 1 160px"><button class="ghost" id="invAdd">Aggiungi</button></div>
+   <ul class="list" id="invList"></ul>
+  </div>
   <div id="pend" hidden>
    <h3 style="margin:18px 0 4px;font-size:18px">Da accettare</h3>
    <p>Accetta chi conosci, rifiuta doppioni e sconosciuti. Nel sorteggio entra solo chi è accettato.</p>
@@ -229,6 +240,8 @@ function hero(photo,glasses){
 // ---------- shared state ----------
 const params=new URLSearchParams(location.search);
 const G=(params.get('g')||'').replace(/[^a-z0-9]/gi,'');
+const I=(params.get('i')||'').toLowerCase().replace(/[^a-f0-9]/g,'');
+let igift=null,igLoaded=false,invites={};
 let me=null,meta=null,players=new Map(),pLoaded=false,state=null,sLoaded=false,isBoss=false,bossKey='',editing=false,busy=false,shown=false;
 const gp=p=>ref(db,`games/${G}/${p}`);
 const msg=(t,bad,el='#msg')=>{const m=$(el);m.textContent=t||'';m.className='msg'+(bad?' bad':'')};
@@ -248,18 +261,23 @@ function render(){
  const ready=pLoaded&&sLoaded&&meta&&me;
  show('#loading',!ready);
  if(!ready)return;
- const mine=players.get(me),open=!!state?.open,inDraw=open&&Array.isArray(state.ids)&&state.ids.includes(me);
+ const mine=I?null:players.get(me),open=!!state?.open,inDraw=I?(open&&!!igift):(open&&Array.isArray(state.ids)&&state.ids.includes(me));
  $('#phase').innerHTML=open?'Fase: <b>sorteggio aperto</b>':'Fase: <b>iscrizioni aperte</b>';
- show('#join',!open&&(!mine||editing));
+ show('#join',!I&&!open&&(!mine||editing));
  $('#joinT').textContent=editing&&mine?'Cambia nome':'Entra nel giro';
  $('#go').textContent=editing&&mine?'Salva':'Iscrivimi';
  show('#cancel',editing&&!!mine);
- show('#inside',!open&&!!mine&&!editing);
+ show('#inside',!I&&!open&&!!mine&&!editing);
  if(mine)$('#myName').textContent=mine.name;
  show('#draw',inDraw);
- show('#late',open&&!inDraw);
+ show('#late',!I&&open&&!inDraw);
+ show('#invWait',!!I&&!inDraw);
+ if(I&&!inDraw){
+  $('#invT').textContent=open&&igLoaded?'Link non valido':'Ciao!';
+  $('#invP').textContent=!open?'Questo è il tuo link personale. Il sorteggio non è ancora aperto: torna su questo link quando il capo ti dice che si può pescare.':igLoaded?'Questo link non funziona più, forse il sorteggio è stato rifatto. Chiedi al capo il link nuovo.':'Un attimo…';
+ }
  if(inDraw){
-  const done=!!mine?.drawn;
+  const done=I?!!igift?.drawn:!!mine?.drawn;
   $('#drawT').textContent=done?'Hai già pescato':'Il sorteggio è aperto';
   $('#drawP').textContent=done?'Il tuo bersaglio resta un segreto tra te e il tuo regalo.':'Quando sei pronto, pesca. Guarda bene che nessuno sbirci lo schermo.';
   if(!busy){$('#pick').textContent=done?'Mostrami di nuovo il nome':'Pesca il mio nome';$('#pick').hidden=shown}
@@ -277,13 +295,16 @@ function render(){
  $('#countL').textContent=list.length===1?'losco registrato':'loschi registrati';
  $('#empty').textContent=tease(list.length);
  $('#list').innerHTML=list.map(([id,p])=>{
-  const chip=open?(p.drawn?'<span class="chip ok">ha pescato</span>':(state.ids?.includes(id)?'<span class="chip">deve pescare</span>':'<span class="chip">fuori dal giro</span>')):(id===me?'<span class="chip">sei tu</span>':'');
+  const chip=p.inv&&open?'<span class="chip">pesca col link</span>':open?(p.drawn?'<span class="chip ok">ha pescato</span>':(state.ids?.includes(id)?'<span class="chip">deve pescare</span>':'<span class="chip">fuori dal giro</span>')):(id===me?'<span class="chip">sei tu</span>':'');
   const x=isBoss&&!open?`<button class="x" data-rm="${esc(id)}">Togli</button>`:'';
   return `<li><span class="n">${esc(p.name)}</span>${chip}${x}</li>`}).join('');
 
  show('#boss',isBoss);
  if(isBoss){
   renderRules(list,open);
+  show('#invRow',!open);
+  const inv=list.filter(([id,p])=>p.inv&&invites[id]);
+  $('#invList').innerHTML=inv.map(([id,p])=>`<li><span class="n">${esc(p.name)}</span><button class="x" data-inv="${esc(id)}">Copia link personale</button></li>`).join('');
   show('#pend',!open&&pending.length>0);
   $('#pendList').innerHTML=pending.map(([id,p])=>`<li><span class="n">${esc(p.name)}</span><button class="x" data-acc="${esc(id)}">Accetta</button><button class="x" data-rej="${esc(id)}">Rifiuta</button></li>`).join('');
  }
@@ -314,7 +335,7 @@ async function save(e){
 
 const winLine=el=>{el.hidden=true;el.textContent=M('win')+' '+rnd(fakes())+'.';void el.offsetWidth;el.hidden=false};
 async function spin(reel){
- const real=[...players.entries()].filter(([id])=>id!==me).map(([,p])=>p.name);
+ const real=[...players.entries()].filter(([id,p])=>id!==me&&!(I&&p.name===igift?.who)).map(([,p])=>p.name);
  const pool=[...real,...fakes()];let d=45,last='';
  while(d<330){let n;do n=rnd(pool);while(n===last&&pool.length>1);reel.textContent=last=n;await new Promise(r=>setTimeout(r,d));d*=1.13}
  reel.textContent=rnd(fakes().filter(f=>f!==last));await new Promise(r=>setTimeout(r,650));
@@ -323,12 +344,12 @@ async function pick(){
  if(busy)return;busy=true;$('#pick').hidden=true;$('#win').hidden=true;msg('');
  const reel=$('#reel');reel.classList.remove('hit');
  try{
-  const s=await get(gp('gifts/'+me));
-  const name=s.val()?.name;
+  const name=I?igift?.name:(await get(gp('gifts/'+me))).val()?.name;
   if(!name)throw new Error('non trovo il tuo bersaglio');
   if(!reduced)await spin(reel);
   reel.textContent=name;reel.classList.add('hit');winLine($('#win'));shown=true;
-  if(!players.get(me)?.drawn)await update(gp('players/'+me),{drawn:true});
+  if(I){if(!igift.drawn){await set(gp('igifts/'+I+'/drawn'),true);igift={...igift,drawn:true}}}
+  else if(!players.get(me)?.drawn)await update(gp('players/'+me),{drawn:true});
  }catch(err){reel.textContent='?';return fail(err)}
  busy=false;render();
 }
@@ -366,8 +387,11 @@ async function openDraw(){
   const pairs=assign(ids);
   if(!pairs)throw new Error('con queste regole non esiste un sorteggio possibile: togline qualcuna');
   const gifts={};
-  for(const g of ids)gifts[g]={name:all[pairs[g]].name};
+  let invs={};try{invs=(await get(gp('invites'))).val()||{}}catch(e){}
+  const ig={};
+  for(const g of ids){if(all[g].inv&&invs[g])ig[invs[g]]={name:all[pairs[g]].name,who:all[g].name};else gifts[g]={name:all[pairs[g]].name}}
   await set(gp('gifts'),gifts);
+  if(Object.keys(ig).length)await set(gp('igifts'),ig);
   await set(gp('state'),{open:true,n:ids.length,ids,at:Date.now()});
   msg('Sorteggio aperto. Avvisa i loschi!',false,'#bossMsg');
  }catch(err){busy=false;msg('Non sono riuscito ad aprire il sorteggio: '+(err?.message||err),true,'#bossMsg');return render()}
@@ -377,7 +401,7 @@ async function openDraw(){
 async function resetDraw(){
  if(busy)return;busy=true;msg('Rimetto tutto come prima…',false,'#bossMsg');
  try{
-  await remove(gp('state'));await remove(gp('gifts'));
+  await remove(gp('state'));await remove(gp('gifts'));try{await remove(gp('igifts'))}catch(e){}
   for(const [id,p] of players)if(p.drawn)await update(gp('players/'+id),{drawn:false});
   msg('Sorteggio annullato: le iscrizioni sono di nuovo aperte.',false,'#bossMsg');
  }catch(err){busy=false;msg('Qualcosa è andato storto: '+(err?.message||err),true,'#bossMsg');return render()}
@@ -430,7 +454,11 @@ async function startGame(){
   if(!meta){$('#note').textContent='Questo Secret Santa non esiste. Controlla il link.';return}
   hero(meta.photo,!!meta.glasses);exSig='';render()},fail);
  onValue(gp('players'),s=>{players=new Map(Object.entries(s.val()||{}));pLoaded=true;render()},fail);
- onValue(gp('state'),s=>{state=s.val();sLoaded=true;render()},fail);
+ onValue(gp('state'),async s=>{
+  state=s.val();
+  if(I){igift=null;igLoaded=false;if(state?.open){try{igift=(await get(gp('igifts/'+I))).val()}catch(e){igift=null}igLoaded=true}}
+  sLoaded=true;render()},fail);
+ if(isBoss)onValue(gp('invites'),s=>{invites=s.val()||{};render()},()=>{});
 }
 function startMake(){
  $('#make').hidden=false;$('#phase').textContent='Nuovo Secret Santa';
@@ -445,6 +473,21 @@ $('#edit').addEventListener('click',()=>{editing=true;$('#name').value=players.g
 $('#cancel').addEventListener('click',()=>{editing=false;msg('');render()});
 $('#leave').addEventListener('click',e=>confirm2(e.currentTarget,'Sicuro? Tocca ancora',async()=>{try{await remove(gp('players/'+me));msg('Sei uscito dal giro.')}catch(err){fail(err)}}));
 $('#pick').addEventListener('click',pick);
+$('#invAdd').addEventListener('click',async()=>{
+ const name=$('#invName').value.trim().replace(/\s+/g,' ').slice(0,30);
+ if(!name)return msg('Scrivi il nome di chi vuoi aggiungere.',true,'#bossMsg');
+ if([...players.values()].some(p=>p.name.toLowerCase()===name.toLowerCase()))return msg('Questo nome c\'è già.',true,'#bossMsg');
+ const hex=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(b=>b.toString(16).padStart(2,'0')).join('');
+ const id='inv'+hex(6),code=hex(16);
+ try{await set(gp('invites/'+id),code);await set(gp('players/'+id),{name,at:Date.now(),drawn:false,ok:true,inv:true});$('#invName').value='';msg(name+' aggiunto: copia il suo link personale qui sotto e mandaglielo.',false,'#bossMsg')}
+ catch(err){msg('Non sono riuscito ad aggiungerlo: '+(err?.message||err),true,'#bossMsg')}
+});
+$('#invList').addEventListener('click',async e=>{
+ const b=e.target.closest('[data-inv]');if(!b)return;
+ const url=location.origin+location.pathname+'?g='+G+'&i='+invites[b.dataset.inv];
+ try{await navigator.clipboard.writeText(url);b.textContent='Copiato'}catch(err){prompt?.('Copia questo link',url)}
+ setTimeout(()=>b.textContent='Copia link personale',2000);
+});
 $('#pendList').addEventListener('click',async e=>{
  const a=e.target.closest('[data-acc]'),r=e.target.closest('[data-rej]');
  if(a){try{await update(gp('players/'+a.dataset.acc),{ok:true})}catch(err){msg('Non sono riuscito ad accettarlo: '+(err?.message||err),true,'#bossMsg')}}
@@ -463,7 +506,7 @@ $('#exList').addEventListener('click',async e=>{
 $('#hide').addEventListener('click',()=>{shown=false;$('#win').hidden=true;$('#reel').textContent='?';$('#reel').classList.remove('hit');render()});
 $('#open').addEventListener('click',e=>confirm2(e.currentTarget,'Ci sono tutti? Tocca ancora',openDraw));
 $('#reset').addEventListener('click',e=>confirm2(e.currentTarget,'Sicuro? Si ripesca tutto',resetDraw));
-$('#list').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;confirm2(b,'Sicuro?',async()=>{try{await remove(gp('players/'+b.dataset.rm))}catch(err){fail(err)}})});
+$('#list').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;confirm2(b,'Sicuro?',async()=>{try{if(invites[b.dataset.rm])await remove(gp('invites/'+b.dataset.rm));await remove(gp('players/'+b.dataset.rm))}catch(err){fail(err)}})});
 document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#'+b.dataset.copy).textContent);b.textContent='Copiato'}catch(e){b.textContent='Tienilo premuto e copia'}setTimeout(()=>b.textContent='Copia',2000)}));
 
 if(!G)hero('',false);

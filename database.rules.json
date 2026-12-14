@@ -36,6 +36,19 @@
           "$uid": {
             ".read": "auth != null && auth.uid === $uid"
           }
+        },
+        "invites": {
+          ".read": "auth != null && root.child('secrets/'+$g).exists() && root.child('games/'+$g+'/admins/'+auth.uid).val() === root.child('secrets/'+$g).val()",
+          ".write": "auth != null && root.child('secrets/'+$g).exists() && root.child('games/'+$g+'/admins/'+auth.uid).val() === root.child('secrets/'+$g).val()"
+        },
+        "igifts": {
+          ".write": "auth != null && root.child('secrets/'+$g).exists() && root.child('games/'+$g+'/admins/'+auth.uid).val() === root.child('secrets/'+$g).val()",
+          "$c": {
+            ".read": "$c.length >= 32",
+            "drawn": {
+              ".write": "$c.length >= 32 && newData.isBoolean() && data.parent().exists()"
+            }
+          }
         }
       }
     }
